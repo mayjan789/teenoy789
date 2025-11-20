@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Viral Product Review Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body { font-family: 'Inter', 'Kanit', sans-serif; background-color: #0f172a; color: #f1f5f9; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .gradient-text { background: linear-gradient(to right, #a78bfa, #e879f9); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ข้อมูลมุมกล้อง (Data Sources) ---
+        const CAMERA_ANGLES_A = [
+            "Full frontal, eye-level", "45° three-quarter left", "45° three-quarter right", 
+            "High angle (top-down) 20°", "Low angle from floor", "Close-up on product label", 
+            "Macro detail (texture)", "Overhead flatlay", "3/4 side profile left", "3/4 side profile right",
+            "Wide shot with negative space", "Rule-of-thirds left", "Rule-of-thirds right", 
+            "Backlit silhouette", "Rim light edge", "Top-down with props", "Angled from below right",
+            "Angled from below left", "Motion blur pan", "Shallow depth-of-field front", 
+            "Shallow depth-of-field back", "Symmetrical center composition", "Asymmetrical dynamic composition",
+            "Close-up hands interacting", "Lifestyle scene full-body", "Product-in-use POV",
+            "Step-by-step sequence frame", "Reflection shot", "Wide environmental context", "Minimal studio white background"
+        ];
+
+        const CAMERA_ANGLES_B = [
+            "Ultra close-up (label text)", "30° tilt left", "30° tilt right", "Worm’s-eye view",
+            "Bird’s-eye panoramic", "Dutch angle slight", "Side-lit dramatic", "Soft-box portrait angle",
+            "Candlelight warm angle", "Golden hour outdoor angle", "Neon-lit urban angle", "Indoor window light",
+            "Backdrop pattern focus", "Product floating (suspended)", "Close-up fabric texture",
+            "POV from child height", "POV from adult height", "Cinematic 2.35:1 widescreen", "Square crop center",
+            "Circular vignette center", "Long-shot with bokeh", "Silhouette with colored gel", "Studio rim + soft fill",
+            "Two-subject split focus", "Over-shoulder view", "Mirror reflection close-up", "Soft diffuse foggy look",
+            "Crisp editorial magazine style", "Rustic wooden table angle", "Monochrome high-contrast"
+        ];
+
+        function App() {
+            // State
+            const [apiUrl, setApiUrl] = useState('');
+            const [showSettings, setShowSettings] = useState(false);
+            const [loading, setLoading] = useState(false);
+            
+            // Form Data
+            const [productName, setProductName] = useState('');
+            const [desc, setDesc] = useState('');
+            const [background, setBackground] = useState('');
+            const [model, setModel] = useState('No Model');
+            const [angle1, setAngle1] = useState(CAMERA_ANGLES_A[0]);
+            const [angle2, setAngle2] = useState(CAMERA_ANGLES_B[0]);
+
+            // Results
+            const [generatedImage, setGeneratedImage] = useState(null);
+            const [captions, setCaptions] = useState([]);
+            const [voiceUrl, setVoiceUrl] = useState(null);
+
+            useEffect(() => {
+                const savedUrl = localStorage.getItem('ngrok_url');
+                if (savedUrl) setApiUrl(savedUrl);
+            }, []);
+
+            const saveUrl = () => {
+                localStorage.setItem('ngrok_url', apiUrl);
+                setShowSettings(false);
+                alert('บันทึก URL แล้ว!');
+            };
+
+            // --- Logic การทำงาน ---
+            const handleGenerate = async () => {
+                if (!apiUrl) return alert('กรุณาใส่ URL จาก Colab ก่อน (มุมขวาบน)');
+                setLoading(true);
+
+                try {
+                    // 1. สร้าง Prompt
+                    const prompt = `Professional product photography of ${productName}, ${desc}, ${background}, ${model}, ${angle1}, ${angle2}, 8k resolution, photorealistic`;
+
+                    // 2. ยิง API สร้างรูป
+                    const imgRes = await fetch(`${apiUrl}/generate-images`, {
+                        method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ prompt })
+                    });
+                    const imgData = await imgRes.json();
+                    if(imgData.status === 'success') setGeneratedImage(imgData.image);
+
+                    // 3. สร้าง Caption (Mockup สุ่มให้ดู เพราะ Colab เน้นรูป/เสียง)
+                    const newCaptions = [
+                        `🔥 ${productName} ตัวช่วยใหม่ที่ขาดไม่ได้! ${desc} #ของดีบอกต่อ`,
+                        `✨ ลองแล้วรักเลย ${productName} กับ ${background} ฟีลดีมาก #${productName}`,
+                        `📌 พิกัดความปัง: ${productName} รายละเอียดแน่นๆ ${desc}`
+                    ];
+                    setCaptions(newCaptions);
+
+                    // 4. ยิง API สร้างเสียง
+                    const script = `สวัสดีครับ วันนี้ขอแนะนำ ${productName} ที่มาพร้อมกับความพิเศษ ${desc} บอกเลยว่าห้ามพลาด`;
+                    const voiceRes = await fetch(`${apiUrl}/generate-voice`, {
+                        method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ text: script })
+                    });
+                    const voiceData = await voiceRes.json();
+                    if(voiceData.status === 'success') setVoiceUrl(voiceData.audio);
+
+                } catch (error) {
+                    alert('เกิดข้อผิดพลาด: ' + error.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="min-h-screen pb-20">
+                    {/* Navbar */}
+                    <nav className="glass fixed w-full z-50 px-6 py-4 flex justify-between items-center">
+                        <h1 className="text-2xl font-bold gradient-text">ViralGen.AI</h1>
+                        <button onClick={() => setShowSettings(!showSettings)} className="text-sm bg-slate-800 px-3 py-2 rounded border border-slate-600 hover:bg-slate-700 transition">
+                            ⚙️ ตั้งค่า Server
+                        </button>
+                    </nav>
+
+                    {/* Settings Modal */}
+                    {showSettings && (
+                        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[60]">
+                            <div className="bg-slate-900 p-6 rounded-xl w-96 border border-slate-700">
+                                <h3 className="text-xl font-bold mb-4">เชื่อมต่อ Google Colab</h3>
+                                <input 
+                                    type="text" 
+                                    value={apiUrl} 
+                                    onChange={(e) => setApiUrl(e.target.value)}
+                                    placeholder="วาง URL จาก Colab (เช่น https://xxxx.ngrok-free.app)"
+                                    className="w-full bg-slate-800 p-2 rounded border border-slate-600 mb-4 text-sm"
+                                />
+                                <button onClick={saveUrl} className="w-full bg-violet-600 py-2 rounded font-bold hover:bg-violet-500">บันทึก</button>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="container mx-auto pt-24 px-4 flex flex-col lg:flex-row gap-8">
+                        
+                        {/* Left: Input Form */}
+                        <div className="w-full lg:w-1/3 space-y-6">
+                            <div className="glass p-6 rounded-2xl">
+                                <h2 className="text-xl font-semibold mb-4 text-violet-400">1. ข้อมูลสินค้า</h2>
+                                <div className="space-y-4">
+                                    <input className="w-full bg-slate-800 p-3 rounded border border-slate-700" placeholder="ชื่อสินค้า" value={productName} onChange={e => setProductName(e.target.value)} />
+                                    <textarea className="w-full bg-slate-800 p-3 rounded border border-slate-700 h-24" placeholder="รายละเอียดสินค้า" value={desc} onChange={e => setDesc(e.target.value)}></textarea>
+                                    <input className="w-full bg-slate-800 p-3 rounded border border-slate-700" placeholder="Background (เช่น Luxury marble table)" value={background} onChange={e => setBackground(e.target.value)} />
+                                    
+                                    <select className="w-full bg-slate-800 p-3 rounded border border-slate-700" value={model} onChange={e => setModel(e.target.value)}>
+                                        <option>No Model</option>
+                                        <option>Female Model</option>
+                                        <option>Male Model</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="glass p-6 rounded-2xl">
+                                <h2 className="text-xl font-semibold mb-4 text-pink-400">2. มุมกล้อง (Camera)</h2>
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="text-xs text-slate-400">มุมกล้องหลัก (Angle 1)</label>
+                                        <select className="w-full bg-slate-800 p-3 rounded border border-slate-700" value={angle1} onChange={e => setAngle1(e.target.value)}>
+                                            {CAMERA_ANGLES_A.map((a, i) => <option key={i} value={a}>{i+1}. {a}</option>)}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="text-xs text-slate-400">มุมกล้องรอง (Angle 2)</label>
+                                        <select className="w-full bg-slate-800 p-3 rounded border border-slate-700" value={angle2} onChange={e => setAngle2(e.target.value)}>
+                                            {CAMERA_ANGLES_B.map((a, i) => <option key={i} value={a}>{i+1}. {a}</option>)}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button 
+                                onClick={handleGenerate}
+                                disabled={loading}
+                                className={`w-full py-4 rounded-xl font-bold text-lg shadow-lg transition-all ${loading ? 'bg-slate-700' : 'bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:scale-105'}`}
+                            >
+                                {loading ? 'กำลังประมวลผล... (รอ 30 วิ)' : '✨ สร้างรีวิวทันที'}
+                            </button>
+                        </div>
+
+                        {/* Right: Results */}
+                        <div className="w-full lg:w-2/3 space-y-6">
+                            {/* Image Result */}
+                            <div className="glass p-6 rounded-2xl min-h-[400px] flex items-center justify-center border-dashed border-2 border-slate-700">
+                                {generatedImage ? (
+                                    <div className="w-full">
+                                        <h3 className="text-lg font-semibold mb-4 text-cyan-400">📸 ผลลัพธ์รูปภาพ</h3>
+                                        <img src={generatedImage} className="w-full rounded-lg shadow-2xl" alt="Result" />
+                                        <a href={generatedImage} download="viral-review.png" className="block text-center mt-4 text-violet-400 hover:underline">ดาวน์โหลดรูปภาพ</a>
+                                    </div>
+                                ) : (
+                                    <div className="text-center text-slate-500">
+                                        <p className="text-4xl mb-2">🖼️</p>
+                                        <p>ภาพสินค้าจะปรากฏที่นี่</p>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                {/* Captions */}
+                                <div className="glass p-6 rounded-2xl">
+                                    <h3 className="text-lg font-semibold mb-4 text-yellow-400">📝 แคปชั่น (Auto)</h3>
+                                    <div className="space-y-3 h-48 overflow-y-auto">
+                                        {captions.length > 0 ? captions.map((c, i) => (
+                                            <div key={i} className="bg-slate-800 p-3 rounded text-sm text-slate-300 border border-slate-700">
+                                                {c}
+                                            </div>
+                                        )) : <p className="text-slate-500 text-sm">ยังไม่มีแคปชั่น...</p>}
+                                    </div>
+                                </div>
+
+                                {/* Voiceover */}
+                                <div className="glass p-6 rounded-2xl">
+                                    <h3 className="text-lg font-semibold mb-4 text-green-400">🎙️ เสียงพากย์ AI</h3>
+                                    {voiceUrl ? (
+                                        <div className="bg-slate-800 p-4 rounded-xl text-center">
+                                            <div className="animate-pulse bg-green-500 h-2 w-full rounded mb-4"></div>
+                                            <audio controls src={voiceUrl} className="w-full mb-2"></audio>
+                                            <a href={voiceUrl} download="voice.mp3" className="text-xs text-green-400 hover:underline">ดาวน์โหลดเสียง</a>
+                                        </div>
+                                    ) : <p className="text-slate-500 text-sm">ยังไม่มีไฟล์เสียง...</p>}
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
